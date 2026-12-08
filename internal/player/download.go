@@ -1392,14 +1392,19 @@ func streamSubtitles(s source.Stream) []util.SubtitleInfo {
 	return subs
 }
 
-// chooseBatchSubtitles asks once, for the whole batch, which subtitle tracks
-// to embed, offering the first episode that has any as the example. It
-// returns the chosen tracks, matched against every episode by label and
-// language (keepChosenSubtitles), or nil when nothing should be embedded.
+// chooseBatchSubtitles chooses tracks once for the whole batch, offering the
+// first episode that has any as the example. Without a terminal it keeps all
+// available tracks instead of opening a picker.
 func chooseBatchSubtitles(eps map[int]*batchEpisode, order []int) []util.SubtitleInfo {
 	for _, n := range order {
 		if subs := eps[n].subtitles; len(subs) > 0 {
 			util.SetGlobalSubtitles(subs)
+			if !tui.HasTerminal() {
+				if util.GlobalNoSubs {
+					return nil
+				}
+				return subs
+			}
 			util.SelectSubtitles()
 			if util.GlobalNoSubs {
 				return nil
@@ -1478,7 +1483,8 @@ func downloadBatchEpisode(be *batchEpisode, anime *models.Anime, progressModel *
 
 // runBatchDownload is the batch download behind HandleBatchDownload,
 // HandleBatchDownloadRange and HandleDownloadAll: resolve every episode in
-// startNum..endNum, then download them four at a time behind a progress bar.
+// startNum..endNum, then download them four at a time with terminal progress
+// when available.
 func runBatchDownload(episodes []models.Episode, anime *models.Anime, startNum, endNum int, opts batchOptions) error {
 	animeURL := anime.URL
 	start := time.Now()
@@ -1603,12 +1609,7 @@ func runBatchDownload(episodes []models.Episode, anime *models.Anime, startNum, 
 		}
 	}
 
-	if totalBytes > 0 {
-		// Fail fast without a TTY: the progress program blocks on Windows
-		// console input headless instead of erroring like Linux.
-		if !tui.HasTerminal() {
-			return fmt.Errorf("no terminal: progress UI requires a TTY")
-		}
+	if totalBytes > 0 && tui.HasTerminal() {
 		m = newDownloadModel(anime.Name, fmt.Sprintf(tui.UIText("%d episodes", "%d episódios"), len(episodesToDownload)), totalBytes)
 		m.taskTotals = make(map[string]int64)
 		for _, epNum := range episodesToDownload {
@@ -1638,7 +1639,9 @@ func runBatchDownload(episodes []models.Episode, anime *models.Anime, startNum, 
 						p.Send(statusMsg(strings.TrimSpace(fmt.Sprintf(format, a...))))
 					}
 				})
-				m.endTask(fmt.Sprintf("episode-%d", be.num), err == nil)
+				if m != nil {
+					m.endTask(fmt.Sprintf("episode-%d", be.num), err == nil)
+				}
 				if err != nil {
 					util.Error("Failed episode download", "episode", be.num, "error", err)
 					recordBatchDownloadFailure(&failuresMu, &failures, be.num, err)

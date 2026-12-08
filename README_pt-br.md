@@ -35,6 +35,7 @@ embutir legendas, e o upscaling de vídeos depende dele.
 ## Conteúdo
 
 - [Recursos](#recursos)
+- [Interface gráfica (GUI)](#interface-gráfica-gui)
 - [Instalação](#instalação)
 - [Uso](#uso)
 - [Fontes](#fontes)
@@ -63,6 +64,90 @@ embutir legendas, e o upscaling de vídeos depende dele.
 - Upscaling com Anime4K em tempo real enquanto você assiste, ou de arquivos de
   vídeo e imagem.
 - Atualiza a si mesmo com `goanime --update`.
+
+## Interface gráfica (GUI)
+
+Criei a [GoAnime-GUI](https://github.com/lui662/GoAnime-GUI), um aplicativo
+desktop separado para facilitar o uso do GoAnime. O código-fonte e as
+instruções atualizadas da interface estão no repositório próprio da GUI.
+
+**Créditos e autoria:** o GoAnime é o projeto original de
+[alvarorichard](https://github.com/alvarorichard/GoAnime). A GUI é uma
+implementação separada da interface que utiliza a biblioteca e o CLI do
+GoAnime; não é uma cópia nem reivindica a autoria ou a propriedade do projeto
+original ou de seu código. Todo o crédito pelo GoAnime pertence ao projeto e
+ao seu mantenedor original. Atualmente, a GUI não faz parte das releases
+oficiais do CLI GoAnime.
+
+Com a GUI, você pode navegar pelos animes populares e por gêneros, pesquisar
+títulos, escolher temporada e áudio, salvar favoritos e episódios assistidos,
+abrir episódios no mpv e baixar e organizar episódios em uma pasta escolhida.
+
+Para Linux x86_64, este repositório já inclui um executável da GUI em
+`GoAnime-GUI/build/bin/GoAnime-GUI-Linux`. Ele não faz parte das releases
+oficiais do CLI GoAnime. Para executá-lo no Debian/Ubuntu, instale as
+dependências de execução e abra o aplicativo a partir da raiz do repositório:
+
+```bash
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 mpv
+./GoAnime-GUI/build/bin/GoAnime-GUI-Linux
+```
+
+Esse binário é de 64 bits e precisa do GTK 3, WebKitGTK 4.1 e `mpv`. Em outras
+distribuições Linux, instale os pacotes equivalentes pelo gerenciador de
+pacotes da distribuição. Para executar o binário pronto não é necessário
+instalar Go nem Node.js.
+
+### Compilar a partir do código-fonte
+
+Para compilar a GUI a partir do repositório próprio, é preciso Go 1.27.4 ou
+mais recente, Node.js 20.19+ ou 22.12+ com npm e as dependências nativas de
+desenvolvimento do Wails. No Debian/Ubuntu, instale:
+
+```bash
+sudo apt update
+sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+```
+
+Em outros sistemas operacionais, instale os pré-requisitos Wails equivalentes
+para a plataforma.
+
+Clone o repositório da GUI em uma pasta separada e compile o frontend e o
+aplicativo desktop:
+
+```bash
+git clone https://github.com/lui662/GoAnime-GUI.git GoAnime-GUI-source
+cd GoAnime-GUI-source/gui/app/frontend/my-app
+npm install
+npm run build
+cd ../../../..
+go mod download
+mkdir -p build
+go build -o build/GoAnime-GUI .
+```
+
+O Go baixa os módulos Go e `npm install` baixa os pacotes do frontend. O
+projeto ainda não instala pacotes do sistema operacional automaticamente.
+Depois de compilado, o aplicativo não precisa de Go nem Node.js para ser
+executado. A reprodução exige que o `mpv` esteja disponível no `PATH`.
+
+### Como usar a GUI
+
+Execute `./GoAnime-GUI/build/bin/GoAnime-GUI-Linux` a partir da raiz deste
+repositório, ou `./build/GoAnime-GUI` na pasta do clone depois de compilar.
+Depois, pesquise ou navegue pelo catálogo, selecione um título e escolha a
+temporada, o áudio e o episódio. Use **Assistir** para abrir o episódio no mpv.
+Escolha uma pasta para baixar e organizar episódios; favoritos e episódios
+assistidos são salvos pela aplicação.
+
+Os downloads usam o CLI do GoAnime. Se `goanime` estiver no `PATH`, a GUI o
+utiliza. Caso contrário, quando iniciada dentro do checkout do código-fonte do
+GoAnime, ela pode executar o CLI com Go; fora desse checkout, instale o CLI
+oficial do GoAnime seguindo as [instruções de instalação](#instalação) e
+deixe-o disponível no `PATH`. Só é possível fazer um download por vez. A
+disponibilidade de buscas e streams também depende das fontes de terceiros
+usadas pelo GoAnime.
 
 ## Instalação
 

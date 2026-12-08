@@ -119,6 +119,25 @@ func TestDownloadSingleEpisode_UsesTheSourceListing(t *testing.T) {
 	}
 }
 
+func TestDownloadSingleEpisodePreservesBatchErrorWhenLegacyFallbackFails(t *testing.T) {
+	stubStartFlixWorkflow(t, []int{1})
+	batchErr := errors.New("Download content-length: download URL expired or rejected with HTTP 403")
+	workflowBatchRangeFn = func([]models.Episode, *models.Anime, int, int) error {
+		return batchErr
+	}
+	workflowLegacyEpisodesFn = func(string) ([]models.Episode, error) {
+		return nil, errors.New("selected anime does not have episodes on the server")
+	}
+
+	err := HandleDownloadRequest(&util.DownloadRequest{AnimeName: "dark", EpisodeNum: 1})
+	if !errors.Is(err, batchErr) {
+		t.Fatalf("error = %v, want the original batch download error preserved", err)
+	}
+	if !strings.Contains(err.Error(), "selected anime does not have episodes on the server") {
+		t.Fatalf("error = %v, want legacy fallback failure included", err)
+	}
+}
+
 // dmFixture mocks StartFlix for the -dm downloads: a search that returns
 // title, a series with seasons 1, 2 and 4 (episodes 1-3 each, season 4 only
 // 1 and 3), and the player's batch downloads, recording what they were

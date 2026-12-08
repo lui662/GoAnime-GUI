@@ -3,6 +3,8 @@ package player
 import (
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
@@ -290,6 +292,41 @@ func TestBatchReportsEachEpisodeWhilePreparing(t *testing.T) {
 	if strings.Join(status, "|") != strings.Join(want, "|") {
 		t.Errorf("status = %q, want %q", status, want)
 	}
+}
+
+func TestRunBatchDownloadHeadlessCompletesWithoutProgressUI(t *testing.T) {
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		t.Skip("needs a non-interactive stdin")
+	}
+	restore := installDownloadRangeTestState(t.TempDir())
+	defer restore()
+	SetAnimeName("Show", 1)
+	SetExactMediaType("anime")
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "64")
+		_, _ = w.Write([]byte("#EXTM3U\n"))
+	}))
+	defer server.Close()
+
+	fakeResolver(t, map[int]struct{ url, referer, sub string }{
+		1: {url: server.URL + "/master.m3u8"},
+	})
+	useHLSChainMocks(t, func(_, path string, _ *model) error {
+		return writeVideo(path)
+	}, ok, ok)
+
+	anime := &models.Anime{Name: "Show", URL: server.URL + "/anime/show", Source: "AnimesFHD"}
+	err := runBatchDownload([]models.Episode{{Num: 1}}, anime, 1, 1, batchOptions{
+		finish: func() error { return nil },
+	})
+	require.NoError(t, err)
+
+	path, err := createEpisodePath(anime.URL, 1)
+	require.NoError(t, err)
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, info.Size(), minDownloadedVideoSize)
 }
 
 func TestChooseBatchSubtitlesHeadlessKeepsTracks(t *testing.T) {

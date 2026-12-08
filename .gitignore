@@ -21,6 +21,15 @@ result
 /goanime-test
 build/goanime-local
 
+# GoAnime-GUI local dependencies and generated frontend files
+/GoAnime-GUI/gui/node_modules/
+/GoAnime-GUI/gui/app/frontend/my-app/node_modules/
+/GoAnime-GUI/gui/app/frontend/my-app/dist/
+/GoAnime-GUI/**/.env
+/GoAnime-GUI/**/.env.*
+!/GoAnime-GUI/**/.env.example
+/GoAnime-GUI/**/npm-debug.log*
+
 #Ignore vscode AI rules
 .github/copilot-instructions.md
 

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://wails.io",
+  "name": "GoAnime-GUI",
+  "outputfilename": "GoAnime-GUI",
+  "frontend:dir": "gui/app/frontend/my-app",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "http://localhost:5173"
+}

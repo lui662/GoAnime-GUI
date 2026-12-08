@@ -310,8 +310,8 @@ type ProbeOptions struct {
 }
 
 // ContentLength asks the server how large url is. It sends a HEAD request and,
-// when the server refuses HEAD (405 or 501) or the request fails, reads the
-// size off a one-byte ranged GET instead. A 403 or 404 is a
+// when the server refuses HEAD (403, 405 or 501) or the request fails, reads
+// the size off a one-byte ranged GET instead. A 403 or 404 on that GET is a
 // netx.DownloadExpiredError.
 func ContentLength(url string, client *http.Client, opts ProbeOptions) (int64, error) {
 	req, err := http.NewRequest("HEAD", url, http.NoBody)
@@ -323,7 +323,8 @@ func ContentLength(url string, client *http.Client, opts ProbeOptions) (int64, e
 	}
 
 	resp, err := client.Do(req) // #nosec G704
-	if err != nil || resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented {
+	if err != nil || resp.StatusCode == http.StatusForbidden ||
+		resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented {
 		if resp != nil {
 			if closeErr := resp.Body.Close(); closeErr != nil {
 				util.Debugf("Failed to close HEAD response body: %v", closeErr)
@@ -349,6 +350,12 @@ func ContentLength(url string, client *http.Client, opts ProbeOptions) (int64, e
 		return 0, fmt.Errorf("server does not support partial content: status code %d", resp.StatusCode)
 	}
 
+	if resp.StatusCode == http.StatusPartialContent {
+		if total, ok := contentRangeTotal(resp.Header.Get("Content-Range")); ok {
+			return total, nil
+		}
+	}
+
 	header := resp.Header.Get("Content-Length")
 	if header == "" {
 		if opts.OnMissing != nil {
@@ -357,4 +364,13 @@ func ContentLength(url string, client *http.Client, opts ProbeOptions) (int64, e
 		return 0, fmt.Errorf("server sent no Content-Length")
 	}
 	return strconv.ParseInt(header, 10, 64)
+}
+
+func contentRangeTotal(contentRange string) (int64, bool) {
+	_, total, ok := strings.Cut(contentRange, "/")
+	if !ok || total == "*" {
+		return 0, false
+	}
+	size, err := strconv.ParseInt(total, 10, 64)
+	return size, err == nil && size >= 0
 }

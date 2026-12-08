@@ -75,3 +75,40 @@ func TestHandleDownloadRequest_QualityDefaultsToBest(t *testing.T) {
 	err := HandleDownloadRequest(req)
 	require.Error(t, err) // quality branch exercised before error short-circuits
 }
+
+func TestPickDownloadSearchResult(t *testing.T) {
+	first := &models.Anime{Name: "One Piece"}
+	exact := &models.Anime{Name: "[PT-BR] Dark Summoner to Dekiteiru"}
+	tests := []struct {
+		name  string
+		items []*models.Anime
+		query string
+		want  *models.Anime
+	}{
+		{
+			name:  "chooses exact title from results",
+			items: []*models.Anime{first, exact},
+			query: "[PT-BR] Dark Summoner to Dekiteiru",
+			want:  exact,
+		},
+		{
+			name:  "allows a single non-exact result",
+			items: []*models.Anime{first},
+			query: "One Piece",
+			want:  first,
+		},
+		{
+			name:  "does not guess among unrelated results",
+			items: []*models.Anime{first, exact},
+			query: "Unknown title",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := pickDownloadSearchResult(tt.items, tt.query); got != tt.want {
+				t.Fatalf("pickDownloadSearchResult() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

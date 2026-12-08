@@ -27,7 +27,7 @@ func TestContentLengthReadsTheHeadResponse(t *testing.T) {
 }
 
 func TestContentLengthFallsBackToARangedGetWhenHeadIsRefused(t *testing.T) {
-	for _, status := range []int{http.StatusMethodNotAllowed, http.StatusNotImplemented} {
+	for _, status := range []int{http.StatusForbidden, http.StatusMethodNotAllowed, http.StatusNotImplemented} {
 		var methods, ranges []string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			methods = append(methods, r.Method)
@@ -36,7 +36,8 @@ func TestContentLengthFallsBackToARangedGetWhenHeadIsRefused(t *testing.T) {
 				w.WriteHeader(status)
 				return
 			}
-			w.Header().Set("Content-Length", "77")
+			w.Header().Set("Content-Length", "1")
+			w.Header().Set("Content-Range", "bytes 0-0/77")
 			w.WriteHeader(http.StatusPartialContent)
 		}))
 		got, err := ContentLength(srv.URL, srv.Client(), ProbeOptions{})
@@ -84,7 +85,11 @@ func TestContentLengthPreparesEveryRequest(t *testing.T) {
 
 func TestContentLengthExpiredLinkIsTyped(t *testing.T) {
 	for _, status := range []int{http.StatusForbidden, http.StatusNotFound} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) }))
+		var methods []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			methods = append(methods, r.Method)
+			w.WriteHeader(status)
+		}))
 		_, err := ContentLength(srv.URL, srv.Client(), ProbeOptions{})
 		srv.Close()
 		require.Error(t, err, "status %d", status)
@@ -93,6 +98,11 @@ func TestContentLengthExpiredLinkIsTyped(t *testing.T) {
 		assert.Equal(t, netx.DiagnosticDownloadExpired, diag.Kind)
 		assert.Equal(t, status, diag.StatusCode)
 		assert.Equal(t, "content-length", diag.Layer)
+		if status == http.StatusForbidden {
+			assert.Equal(t, []string{"HEAD", "GET"}, methods, "403 on the ranged GET means the link is actually rejected")
+		} else {
+			assert.Equal(t, []string{"HEAD"}, methods, "a 404 on HEAD is already conclusive")
+		}
 	}
 }
 

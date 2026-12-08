@@ -17,13 +17,17 @@ func GetAnimesFHDEpisodes(ctx context.Context, anime *models.Anime) ([]models.Ep
 	if audio, ok := pinnedStartFlixAudio(); ok {
 		wantAudio = string(audio)
 	}
-	pick := func(labels []string) (int, error) {
-		return tui.PickLabels(labels, tui.PickOptions{
-			Breadcrumb: "AnimesFHD > Temporada e áudio", WindowTitle: "GoAnime - AnimesFHD",
-			ItemSingular: tui.UIText("version", "versão"), ItemPlural: tui.UIText("versions", "versões"),
-		})
+	return getAnimesFHDEpisodes(ctx, anime, animesfhd.NewAnimesFHDClient(), pickAnimesFHDVersion, wantAudio)
+}
+
+func pickAnimesFHDVersion(labels []string) (int, error) {
+	if !tui.HasTerminal() {
+		return 0, nil
 	}
-	return getAnimesFHDEpisodes(ctx, anime, animesfhd.NewAnimesFHDClient(), pick, wantAudio)
+	return tui.PickLabels(labels, tui.PickOptions{
+		Breadcrumb: "AnimesFHD > Temporada e áudio", WindowTitle: "GoAnime - AnimesFHD",
+		ItemSingular: tui.UIText("version", "versão"), ItemPlural: tui.UIText("versions", "versões"),
+	})
 }
 
 func getAnimesFHDEpisodes(ctx context.Context, anime *models.Anime, client *animesfhd.Client, pick func([]string) (int, error), wantAudio string) ([]models.Episode, error) {

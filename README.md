@@ -35,6 +35,7 @@ subtitles, and upscaling a video requires it.
 ## Contents
 
 - [Features](#features)
+- [Graphical interface (GUI)](#graphical-interface-gui)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Sources](#sources)
@@ -62,6 +63,85 @@ subtitles, and upscaling a video requires it.
 - Discord Rich Presence.
 - Anime4K upscaling in real time while you watch, or of video and image files.
 - Updates itself with `goanime --update`.
+
+## Graphical interface (GUI)
+
+I created [GoAnime-GUI](https://github.com/lui662/GoAnime-GUI), a separate
+desktop app to make GoAnime easier to use. The GUI's source code and current
+instructions are maintained in its own repository.
+
+**Credit and ownership:** GoAnime itself is the original project by
+[alvarorichard](https://github.com/alvarorichard/GoAnime). The GUI is a
+separate implementation of the interface that uses the GoAnime library and
+CLI; it is not a copy or a claim of ownership or authorship over the original
+project or its code. All credit for GoAnime belongs to its original project
+and maintainer. The GUI is not currently part of the official GoAnime CLI
+releases.
+
+The GUI lets you browse popular anime and genres, search for titles, choose a
+season and audio track, save favorites and watched episodes, play episodes in
+mpv, and download and manage episodes in a selected folder.
+
+For Linux x86_64, this repository already includes a GUI executable at
+`GoAnime-GUI/build/bin/GoAnime-GUI-Linux`. It is not part of the official
+GoAnime CLI releases. To run it on Debian/Ubuntu, install its runtime
+dependencies and launch it from the repository root:
+
+```bash
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 mpv
+./GoAnime-GUI/build/bin/GoAnime-GUI-Linux
+```
+
+This 64-bit binary needs GTK 3, WebKitGTK 4.1, and `mpv`. On other Linux
+distributions, install the equivalent packages with that distribution's
+package manager. You do not need Go or Node.js to run the prebuilt binary.
+
+### Build from source
+
+Building from the GUI repository requires Go 1.27.4 or newer, Node.js 20.19+
+or 22.12+ with npm, and Wails' native development dependencies. On
+Debian/Ubuntu, install them with:
+
+```bash
+sudo apt update
+sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+```
+
+On other operating systems, install the equivalent Wails platform prerequisites.
+
+Clone the GUI repository into a separate directory, then build the frontend
+and desktop app:
+
+```bash
+git clone https://github.com/lui662/GoAnime-GUI.git GoAnime-GUI-source
+cd GoAnime-GUI-source/gui/app/frontend/my-app
+npm install
+npm run build
+cd ../../../..
+go mod download
+mkdir -p build
+go build -o build/GoAnime-GUI .
+```
+
+Go downloads the Go modules and `npm install` downloads the frontend packages.
+The project does not yet install operating-system packages automatically.
+Once built, running the GUI does not require Go or Node.js. Playback requires
+`mpv` available on `PATH`.
+
+### Using the GUI
+
+Run `./GoAnime-GUI/build/bin/GoAnime-GUI-Linux` from this repository's root,
+or `./build/GoAnime-GUI` inside the GUI clone after building. Then search or
+browse the catalog, select a title, and choose its season, audio track, and
+episode. Use **Watch** to open the episode in mpv. Choose a download folder to
+download and manage episodes; favorites and watched status are saved by the app.
+
+Downloads use the GoAnime CLI. If `goanime` is on `PATH`, the GUI uses it.
+Otherwise, when launched from inside the GoAnime source checkout, it can run the CLI with Go; outside that checkout,
+install the official GoAnime CLI using the [installation instructions](#installation)
+and make sure it is on `PATH`. Only one download can run at a time. Search and
+stream availability also depends on the third-party sources used by GoAnime.
 
 ## Installation
 

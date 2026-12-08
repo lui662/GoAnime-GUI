@@ -125,7 +125,7 @@ func TestGetContentLength_SurfClient_RangeFallback(t *testing.T) {
 	length, err := getContentLength(srv.URL+"/video.mp4", client)
 
 	require.NoError(t, err)
-	assert.Equal(t, int64(1), length)
+	assert.Equal(t, int64(12345), length)
 }
 
 // TestGetContentLength_SurfClient_FollowsRedirects covers googlevideo's 302

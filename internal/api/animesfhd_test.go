@@ -10,7 +10,22 @@ import (
 
 	"github.com/alvarorichard/Goanime/v2/internal/models"
 	"github.com/alvarorichard/Goanime/v2/internal/scraper/providers/animesfhd"
+	"github.com/alvarorichard/Goanime/v2/internal/tui"
 )
+
+func TestPickAnimesFHDVersionWithoutTerminalUsesFirst(t *testing.T) {
+	if tui.HasTerminal() {
+		t.Skip("needs a non-interactive stdin")
+	}
+
+	got, err := pickAnimesFHDVersion([]string{"season 1 dubbed", "season 1 subtitled"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != 0 {
+		t.Fatalf("pickAnimesFHDVersion() = %d, want first version (0)", got)
+	}
+}
 
 func TestAnimesFHDVersionChoice(t *testing.T) {
 	t.Parallel()

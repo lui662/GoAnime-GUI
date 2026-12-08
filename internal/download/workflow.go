@@ -15,12 +15,44 @@ import (
 	"github.com/alvarorichard/Goanime/v2/internal/models"
 	"github.com/alvarorichard/Goanime/v2/internal/player"
 	"github.com/alvarorichard/Goanime/v2/internal/scraper/providers/plutotv"
+	"github.com/alvarorichard/Goanime/v2/internal/tui"
 	"github.com/alvarorichard/Goanime/v2/internal/util"
 )
 
-// workflowSearchFn is the anime search function used by HandleDownloadRequest.
-// Tests may override it to avoid spawning a real TUI search.
-var workflowSearchFn = appflow.SearchAnimeWithRetry
+// workflowSearchFn uses exact programmatic selection when stdin is not a TTY.
+// Tests may override it to avoid running a real source search.
+var workflowSearchFn = func(name string) (*models.Anime, error) {
+	if !tui.HasTerminal() {
+		return api.SearchAnimeAuto(name, util.GlobalSource, func(animes []*models.Anime) *models.Anime {
+			return pickDownloadSearchResult(animes, name)
+		})
+	}
+	return appflow.SearchAnimeWithRetry(name)
+}
+
+func pickDownloadSearchResult(animes []*models.Anime, query string) *models.Anime {
+	normalize := func(title string) string {
+		return strings.Join(strings.Fields(strings.TrimSpace(title)), " ")
+	}
+	normalizedQuery := normalize(query)
+	var exact *models.Anime
+	for _, anime := range animes {
+		if anime == nil || !strings.EqualFold(normalize(anime.Name), normalizedQuery) {
+			continue
+		}
+		if exact != nil {
+			return nil
+		}
+		exact = anime
+	}
+	if exact != nil {
+		return exact
+	}
+	if len(animes) == 1 {
+		return animes[0]
+	}
+	return nil
+}
 
 // workflowEnrichFn resolves the AniList season mapping for the found anime.
 // Tests may override it to avoid the real AniList request.
@@ -35,6 +67,13 @@ var (
 	workflowDownloadAllFn    = player.HandleDownloadAll
 	workflowBatchRangeFn     = player.HandleBatchDownloadRange
 )
+
+func preserveBatchFailure(batchErr, fallbackErr error) error {
+	if batchErr == nil || fallbackErr == nil {
+		return fallbackErr
+	}
+	return fmt.Errorf("batch download failed: %w; fallback also failed: %v", batchErr, fallbackErr)
+}
 
 // The movie/TV sources (StartFlix and TopCine, searched together) for the -dm
 // downloads; seams for tests. TopCine titles list through the same panel flow,
@@ -157,25 +196,26 @@ func HandleDownloadRequest(request *util.DownloadRequest) error {
 	if request.IsAll {
 		util.Infof("Downloading ALL episodes of %s", anime.Name)
 		eps, err := workflowFetchEpisodesFn(context.Background(), anime)
+		var batchErr error
 		if err == nil && len(eps) > 0 {
 			fileUnderSeason(anime, season)
 			// Every listed episode, without asking for a range: "-d -a" used
 			// to open HandleBatchDownload's start/end form.
-			dlErr := workflowDownloadAllFn(eps, anime)
-			if dlErr == nil || errors.Is(dlErr, player.ErrUserQuit) {
+			batchErr = workflowDownloadAllFn(eps, anime)
+			if batchErr == nil || errors.Is(batchErr, player.ErrUserQuit) {
 				return nil
 			}
-			util.Infof("Batch download path failed, falling back to legacy: %v", dlErr)
+			util.Infof("Batch download path failed, falling back to legacy: %v", batchErr)
 		} else if err != nil {
 			util.Infof("Enhanced episodes fetch failed: %v", err)
 		}
 
 		episodes, legacyErr := workflowLegacyEpisodesFn(anime.URL)
 		if legacyErr != nil {
-			return fmt.Errorf("failed to fetch episodes: %w", legacyErr)
+			return preserveBatchFailure(batchErr, fmt.Errorf("failed to fetch episodes: %w", legacyErr))
 		}
 		dl := downloader.NewEpisodeDownloaderWithAnime(episodes, anime.URL, anime)
-		return dl.DownloadAllEpisodes()
+		return preserveBatchFailure(batchErr, dl.DownloadAllEpisodes())
 	}
 
 	if request.IsRange {
@@ -183,22 +223,23 @@ func HandleDownloadRequest(request *util.DownloadRequest) error {
 			request.StartEpisode, request.EndEpisode, anime.Name)
 
 		eps, err := workflowFetchEpisodesFn(context.Background(), anime)
+		var batchErr error
 		if err == nil && len(eps) > 0 {
 			fileUnderSeason(anime, season)
-			dlErr := workflowBatchRangeFn(eps, anime, request.StartEpisode, request.EndEpisode)
-			if dlErr == nil || errors.Is(dlErr, player.ErrUserQuit) {
+			batchErr = workflowBatchRangeFn(eps, anime, request.StartEpisode, request.EndEpisode)
+			if batchErr == nil || errors.Is(batchErr, player.ErrUserQuit) {
 				return nil
 			}
-			util.Infof("Batch download path failed, falling back to legacy: %v", dlErr)
+			util.Infof("Batch download path failed, falling back to legacy: %v", batchErr)
 		} else if err != nil {
 			util.Infof("Enhanced episodes fetch failed: %v", err)
 		}
 		episodes, legacyErr := workflowLegacyEpisodesFn(anime.URL)
 		if legacyErr != nil {
-			return fmt.Errorf("failed to fetch episodes: %w", legacyErr)
+			return preserveBatchFailure(batchErr, fmt.Errorf("failed to fetch episodes: %w", legacyErr))
 		}
 		dl := downloader.NewEpisodeDownloaderWithAnime(episodes, anime.URL, anime)
-		return dl.DownloadEpisodeRange(request.StartEpisode, request.EndEpisode)
+		return preserveBatchFailure(batchErr, dl.DownloadEpisodeRange(request.StartEpisode, request.EndEpisode))
 	}
 
 	util.Infof("Downloading episode %d of %s", request.EpisodeNum, anime.Name)
@@ -206,22 +247,23 @@ func HandleDownloadRequest(request *util.DownloadRequest) error {
 	// the legacy one only reads AnimeFire pages, so a StartFlix episode could
 	// not be downloaded on its own.
 	eps, err := workflowFetchEpisodesFn(context.Background(), anime)
+	var batchErr error
 	if err == nil && len(eps) > 0 {
 		fileUnderSeason(anime, season)
-		dlErr := workflowBatchRangeFn(eps, anime, request.EpisodeNum, request.EpisodeNum)
-		if dlErr == nil || errors.Is(dlErr, player.ErrUserQuit) {
+		batchErr = workflowBatchRangeFn(eps, anime, request.EpisodeNum, request.EpisodeNum)
+		if batchErr == nil || errors.Is(batchErr, player.ErrUserQuit) {
 			return nil
 		}
-		util.Infof("Batch download path failed, falling back to legacy: %v", dlErr)
+		util.Infof("Batch download path failed, falling back to legacy: %v", batchErr)
 	} else if err != nil {
 		util.Infof("Enhanced episodes fetch failed: %v", err)
 	}
 	episodes, legacyErr := workflowLegacyEpisodesFn(anime.URL)
 	if legacyErr != nil {
-		return fmt.Errorf("failed to fetch episodes: %w", legacyErr)
+		return preserveBatchFailure(batchErr, fmt.Errorf("failed to fetch episodes: %w", legacyErr))
 	}
 	dl := downloader.NewEpisodeDownloaderWithAnime(episodes, anime.URL, anime)
-	return dl.DownloadSingleEpisode(request.EpisodeNum)
+	return preserveBatchFailure(batchErr, dl.DownloadSingleEpisode(request.EpisodeNum))
 }
 
 // movieScopedSearchFn searches one named source; a seam for tests.

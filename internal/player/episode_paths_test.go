@@ -180,12 +180,18 @@ func TestEpisodeDownloadPaths_DirsAreDistinctAndFileIsInsideDir(t *testing.T) {
 	}
 }
 
-func TestEpisodeDownloadPaths_OutputDirOverridesBothBases(t *testing.T) {
+func TestEpisodeDownloadPaths_OutputDirKeepsAnimeFolder(t *testing.T) {
 	withHome(t)
 	util.GlobalOutputDir = t.TempDir()
-	dir, _ := episodeDownloadPaths(mediaSnapshot{IsMovieOrTV: true}, "u", "1", 1)
-	if !strings.HasPrefix(dir, util.GlobalOutputDir) {
-		t.Fatalf("dir %q is not under -o %q", dir, util.GlobalOutputDir)
+	snap := mediaSnapshot{AnimeName: "Naruto", MediaType: "anime"}
+	dir, file := episodeDownloadPaths(snap, "u", "1", 1)
+	wantDir := util.FormatPlexEpisodeDir(util.GlobalOutputDir, "Naruto", 1, nil)
+	wantFile := util.FormatPlexEpisodePath(util.GlobalOutputDir, "Naruto", 1, 1, nil)
+	if dir != wantDir {
+		t.Fatalf("dir = %q, want anime folder under -o at %q", dir, wantDir)
+	}
+	if file != wantFile {
+		t.Fatalf("file = %q, want episode inside anime folder at %q", file, wantFile)
 	}
 }
 
