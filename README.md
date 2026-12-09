@@ -82,6 +82,20 @@ The GUI lets you browse popular anime and genres, search for titles, choose a
 season and audio track, save favorites and watched episodes, play episodes in
 mpv, and download and manage episodes in a selected folder.
 
+### Screenshots
+
+<p align="center">
+  <img src="docs/assets/interface1.png" alt="GoAnime-GUI home screen" width="800">
+</p>
+
+<p align="center">
+  <img src="docs/assets/interface2.png" alt="GoAnime-GUI episode list" width="800">
+</p>
+
+<p align="center">
+  <img src="docs/assets/interface3.png" alt="GoAnime-GUI episode details and controls" width="800">
+</p>
+
 For Linux x86_64, this repository already includes a GUI executable at
 `GoAnime-GUI/build/bin/GoAnime-GUI-Linux`. It is not part of the official
 GoAnime CLI releases. To run it on Debian/Ubuntu, install its runtime
@@ -121,7 +135,7 @@ npm run build
 cd ../../../..
 go mod download
 mkdir -p build
-go build -o build/GoAnime-GUI .
+go build -tags 'desktop,production,webkit2_41' -o build/GoAnime-GUI .
 ```
 
 Go downloads the Go modules and `npm install` downloads the frontend packages.

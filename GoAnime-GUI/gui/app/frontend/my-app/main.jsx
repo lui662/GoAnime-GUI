@@ -643,7 +643,8 @@ function App() {
             setActiveTab('search');
           }}
         >
-          GoAnime
+          <img className="brand-logo" src="/logo-dark.png" alt="" />
+          <span>GoAnime</span>
         </button>
 
         <form className="search-bar" onSubmit={handleSearch}>

@@ -384,6 +384,9 @@ body,
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -391,6 +394,13 @@ body,
   font: inherit;
   font-size: 22px;
   font-weight: 700;
+}
+
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .search-bar input {

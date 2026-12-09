@@ -7,14 +7,18 @@ import (
 	"log"
 	"os"
 
+	gui "github.com/lui662/GoAnime-GUI/gui/app"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	gui "github.com/yourusername/GoAnime-GUI/gui/app"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 )
 
 //go:embed all:gui/app/frontend/my-app/dist
 var embeddedAssets embed.FS
+
+//go:embed docs/assets/logo-dark.png
+var appIcon []byte
 
 func main() {
 	assets, err := fs.Sub(embeddedAssets, "gui/app/frontend/my-app/dist")
@@ -30,6 +34,9 @@ func main() {
 		Height: 768,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+		},
+		Linux: &linux.Options{
+			Icon: appIcon,
 		},
 		OnStartup: gui.StartupHandler(app),
 		Bind: []interface{}{

@@ -1,4 +1,4 @@
-module github.com/yourusername/GoAnime-GUI
+module github.com/lui662/GoAnime-GUI
 
 go 1.27.4
 
